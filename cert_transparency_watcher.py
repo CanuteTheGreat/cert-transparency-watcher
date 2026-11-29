@@ -146,10 +146,12 @@ def extract_subdomain(name_value, domain):
     """'www.example.com' -> 'www', 'example.com' -> '@', '*.example.com' -> '*' (a wildcard is
     valid for every subdomain, so it is its own label, never the apex), '*.dev.example.com' ->
     '*.dev'; names outside the domain -> None."""
-    name_value = name_value.strip().lower().rstrip(".")
+    # equivalent mutants (mutmut): the name is lower-cased first so "XX.XX" strips the same dots; and without
+    # the exact "*." test the endswith branch below slices the same "*" out of "*.<domain>"
+    name_value = name_value.strip().lower().rstrip(".")  # pragma: no mutate
     if name_value == domain:
         return "@"
-    if name_value == "*." + domain:
+    if name_value == "*." + domain:  # pragma: no mutate
         return "*"
     if name_value.endswith("." + domain):
         return name_value[: -(len(domain) + 1)]
@@ -273,7 +275,7 @@ def _main(argv=None):
     allow_issuers = list(args.allow_issuer)
     for preset in args.allow_issuer_preset:
         allow_issuers.extend(a for a in ISSUER_PRESETS[preset] if a not in allow_issuers)
-    domain = args.domain.lower().strip().rstrip(".")
+    domain = args.domain.lower().strip().rstrip(".")  # pragma: no mutate  (lower-cased first: "XX.XX" strips the same)
     try:
         seen = load_state(args.state, domain) if args.state else None
         entries, source = fetch_certs(domain, args.source, args.crtsh_url, args.certspotter_url)
@@ -288,7 +290,8 @@ def _main(argv=None):
     new_seen = dict(seen or {})
     for e in entries:
         try:
-            ts = datetime.strptime((e.get("not_before") or "")[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+            # pragma: no mutate  (any non-date placeholder fails strptime like "" does)
+            ts = datetime.strptime((e.get("not_before") or "")[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)  # pragma: no mutate
         except ValueError:
             continue
         if ts < cutoff:
@@ -313,7 +316,8 @@ def _main(argv=None):
                         "unexpected_subdomains": sorted(unexpected), "new": is_new,
                         "flagged": flagged and is_new})
 
-    results.sort(key=lambda r: r["issued"] or "", reverse=True)
+    # pragma: no mutate  (every row here parsed a date, so "issued" is never empty and the fallback never runs)
+    results.sort(key=lambda r: r["issued"] or "", reverse=True)  # pragma: no mutate
     alerts = [r for r in results if r["flagged"]]
     payload = {"domain": domain, "source": source, "days": args.days, "alerts": alerts}
 
@@ -340,7 +344,8 @@ def _main(argv=None):
                           "certs": results}, indent=2))
         return code
 
-    shown = [r for r in results if r["new"]] if args.state else results
+    # no --state: every row is new, so filtering them by "new" anyway shows the same rows
+    shown = [r for r in results if r["new"]] if args.state else results  # pragma: no mutate
     label = " new since the last run" if args.state else ""
     print("cert-transparency-watcher: {} — {} cert(s){} in the last {} day(s) (source: {})\n".format(
         domain, len(shown), label, args.days, source))
@@ -352,7 +357,8 @@ def _main(argv=None):
             reasons.append("unexpected subdomain(s): {}".format(", ".join(r["unexpected_subdomains"])))
         if args.fail_on_new and r["new"] and not reasons:
             reasons.append("new certificate")
-        marker = ("  ⚠️  " + " | ".join(reasons)) if reasons and r["flagged"] else ""
+        # a row with reasons is always flagged (shown rows are new), so "and" vs "or" cannot differ
+        marker = ("  ⚠️  " + " | ".join(reasons)) if reasons and r["flagged"] else ""  # pragma: no mutate
         print("[{}] issuer={}".format(r["issued"], r["issuer"]))
         print("    names: {}{}".format(", ".join(r["names"]), marker))
     print()

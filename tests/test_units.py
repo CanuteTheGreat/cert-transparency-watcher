@@ -84,6 +84,20 @@ class GetTests(unittest.TestCase):
         self.assertEqual(req.get_header("X-thing"), "1")
         self.assertEqual(req.get_header("User-agent"), UA)
 
+    def test_request_headers_are_exactly_the_given_names_and_values(self):
+        # urllib title-cases header names itself, so only the arguments handed to Request show the spelling
+        real = tool.urllib.request.Request
+        with mock.patch.object(tool.urllib.request, "Request", side_effect=real) as rq:
+            self.call(headers={"X-Thing": "1"})
+        self.assertEqual(rq.call_args[1], {"headers": {"User-Agent": UA, "X-Thing": "1"}})
+
+    def test_body_is_decoded_as_utf8_replacing_errors(self):
+        body = mock.Mock()
+        body.decode.return_value = "decoded"
+        res, _ = self.call(body)
+        self.assertEqual(res, "decoded")
+        body.decode.assert_called_once_with("utf-8", errors="replace")
+
     def test_invalid_utf8_is_replaced_not_raised(self):
         res, _ = self.call(b"a\xffb")
         self.assertEqual(res, u"a\ufffdb")
@@ -272,6 +286,22 @@ class RunHooksTests(unittest.TestCase):
         self.assertEqual(req.get_header("User-agent"), UA)
         self.assertEqual(m.call_args[1], {"timeout": 30})
 
+    def test_webhook_request_is_built_as_a_post_with_exact_header_names(self):
+        real = tool.urllib.request.Request
+        with mock.patch.object(tool.urllib.request, "Request", side_effect=real) as rq, \
+                mock.patch.object(tool.urllib.request, "urlopen", return_value=FakeResp(b"")):
+            tool.run_hooks(self.args(webhook="http://hook.test/x"), self.payload)
+        self.assertEqual(rq.call_args[0], ("http://hook.test/x",))
+        self.assertEqual(rq.call_args[1], {"data": json.dumps(self.payload, indent=2).encode(), "method": "POST",
+                                           "headers": {"Content-Type": "application/json", "User-Agent": UA}})
+
+    def test_failing_exec_without_stderr_text_ends_the_message_after_the_colon(self):
+        done = mock.Mock(returncode=4, stderr=None)
+        with mock.patch.object(tool.subprocess, "run", return_value=done):
+            with self.assertRaises(tool.FetchError) as cm:
+                tool.run_hooks(self.args(exec_cmd="x"), self.payload)
+        self.assertEqual(str(cm.exception), "--exec command exited 4: ")
+
     def test_failing_exec_reports_code_and_stderr_tail(self):
         with self.assertRaises(tool.FetchError) as cm:
             tool.run_hooks(self.args(exec_cmd="echo boom >&2; exit 3"), self.payload)
@@ -297,6 +327,13 @@ class MainTests(unittest.TestCase):
                 tool.main(["--version"])
         self.assertEqual(cm.exception.code, 0)
         self.assertEqual(out.getvalue().strip(), "cert-transparency-watcher " + tool.__version__)
+
+    def test_allow_subdomain_defaults_to_an_empty_list(self):
+        with mock.patch.object(tool, "run_hooks") as hooks:
+            code, _, _ = run_main(["example.com", "--allow-issuer", "Nobody", "--exec", "true"], [row(1)],
+                                  datetime=FakeDateTime)
+        self.assertEqual(code, 1)
+        self.assertEqual(hooks.call_args[0][0].allow_subdomain, [])
 
     def test_unexpected_exception_is_exit_3_with_one_stderr_line(self):
         err = io.StringIO()
