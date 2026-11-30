@@ -138,5 +138,9 @@ EOF
 if [ $rc = 0 ]; then
   mkdir -p .mutation-baseline
   docker cp "$NAME:/src/.mutation-baseline/$MUT_ID" .mutation-baseline/ 2>/dev/null || true
+  # publish it to the shared store branch from the host: the gate itself ran in the container, where
+  # GITHUB_ACTIONS and the git credentials are absent, so its own store_push did nothing and the next
+  # night restored the stale branch baseline over this one (cert-transparency-watcher run 102/104)
+  python3 ci/mutation-incremental.py store-push --id "$MUT_ID" || echo "::warning::mutation baseline store push failed"
 fi
 exit $rc

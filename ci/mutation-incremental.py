@@ -525,6 +525,8 @@ def main():
     m.add_argument("--diff", required=True)
     m.add_argument("--mutants", default="mutants")
     m.add_argument("--sample", type=int, default=1)
+    sp = sub.add_parser("store-push", help="publish .mutation-baseline/<id>/baseline.json to the store branch (run on the host: the gate runs in a container without GITHUB_ACTIONS/git credentials, where store_push is a silent no-op)")
+    sp.add_argument("--id", required=True)
     g = sub.add_parser("gate")
     g.add_argument("--id", required=True)
     g.add_argument("--kind", required=True, choices=["cargo", "pit", "mutmut"])
@@ -537,6 +539,9 @@ def main():
     if a.cmd == "plan":
         if a.mode == "": a.mode = "auto"
         cmd_plan(a)
+    elif a.cmd == "store-push":
+        if load(a.id):
+            store_push(a.id)
     elif a.cmd == "mutmut-targets":
         cmd_mutmut_targets(a)
     else:
