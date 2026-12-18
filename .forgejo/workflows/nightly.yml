@@ -45,7 +45,16 @@ jobs:
       - name: Full or incremental?
         # full every Friday (UTC) and on demand; other nights only the functions changed since the
         # last green run (ctg-infrastructure ci-runners/mutation-incremental)
-        run: python3 ci/mutation-incremental.py plan --id cert-transparency-watcher --kind mutmut --full-dow 5 --mode "${{ github.event.inputs.mode }}" -- cert_transparency_watcher.py tests pyproject.toml ci/setup.sh
+        # the dispatch input is free text: a value that is not a mutation mode (a dispatcher aiming at
+        # another job, e.g. run 134's "install-channels") falls back to auto instead of failing argparse
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          case "$INPUT_MODE" in
+            ""|auto|full|incremental) MODE="$INPUT_MODE" ;;
+            *) echo "::warning::unknown mutation mode '$INPUT_MODE', using auto"; MODE=auto ;;
+          esac
+          python3 ci/mutation-incremental.py plan --id cert-transparency-watcher --kind mutmut --full-dow 5 --mode "$MODE" -- cert_transparency_watcher.py tests pyproject.toml ci/setup.sh
       - name: Mutation testing (mutmut, capped container)
         if: env.MUT_MODE != 'skip'
         run: sh ci/mutation.sh 3.13
