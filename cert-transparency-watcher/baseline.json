@@ -1,6 +1,6 @@
 {
  "id": "cert-transparency-watcher",
- "last_full": "2026-12-18",
+ "last_full": "2026-12-25",
  "sha": "4bf1d64c79ab91007725c4e828a28bb3e4fadf67",
  "survivors": [
   "cert_transparency_watcher.x__main__mutmut_292",
