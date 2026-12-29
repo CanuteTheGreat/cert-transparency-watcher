@@ -2,6 +2,29 @@
 
 All notable changes. Versions are git tags; each tag has a Forgejo release with checksums.
 
+## 1.5.0 - 2026-12-29
+
+- Command-line standard (Errant `docs/CLI-STANDARD.md`): `--help` now has the layout shared by all Errant tools: a
+  one-line summary, option groups (Target, Checks, Output, Failing, Network), `Examples:` and one `Exit codes:` table,
+  at most 80 columns wide.
+- New `--fail-on {high,medium,low,never}` (default `low`): exit 1 when a flagged certificate has at least that
+  severity. A certificate is flagged for an unexpected issuer (high), an unexpected subdomain (medium) or, with
+  `--state --fail-on-new`, for being new (low); several reasons count as the highest. The default `low` is exactly the old
+  behaviour (exit 1 when anything is flagged). `--fail-on` only sets the exit code: the report, the hooks (`--exec`,
+  `--webhook`) and the `--state` file still use every flagged certificate. `--fail-on-new` is unchanged and still
+  flags every new certificate.
+- `--json`: every certificate has a new key `severity` (`high`, `medium`, `low` or `null` when it is not flagged).
+- New `--timeout SECONDS` (default 20): the time one crt.sh request may take (this was fixed at 20 seconds). When you give
+  it, it also limits the Cert Spotter requests and the webhook POST, which keep 30 seconds otherwise.
+- Errors use one style on stderr: `cert-transparency-watcher: error: <what happened> (<what to do>)` (it was
+  `ERROR: ...`), also for the unexpected-error line (exit 3, no traceback). A mistyped option or choice says
+  `did you mean ...?`; options are no longer accepted as abbreviations.
+- No arguments (or no domain) prints the help on stderr and exits 2.
+- The legacy exit 2 (no CT source reachable, an alert hook failed, the `--state` file can't be written) now also
+  prints one stderr line, `exit 2 (legacy: unreachable target)`, `exit 2 (legacy: alert hook failed)` or
+  `exit 2 (legacy: state file not writable)`. Legacy codes are removed in the next major version, not before 2027-07-01.
+- Option metavars in `--help` are shorter (`--allow-issuer SUBSTR`, `--allow-subdomain LABEL`, `--days N`).
+
 ## 1.4.0 - 2026-11-23
 
 - Shared CLI contract across the Errant Solutions tools ([docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)): exit 0 clean, 1 findings, 2 usage/input error, 3 unexpected runtime error (an uncaught exception used to be a traceback with exit 1). Exit codes this tool already documented for other cases are kept and marked legacy in the README.

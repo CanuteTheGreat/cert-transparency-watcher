@@ -59,7 +59,7 @@ class TestExitCodes(Contract):
             rc, out, err = self.cli(*a)
             self.assertEqual(rc, 2, a)
             self.assertEqual(out, "", a)
-            self.assertTrue("usage:" in err or "--fail-on-new needs --state" in err, err)
+            self.assertTrue("usage:" in err or "cert-transparency-watcher: error: " in err, err)
 
     def test_unreadable_state_file_is_2(self):
         W.CRTSH[DOMAIN] = []
@@ -73,13 +73,13 @@ class TestExitCodes(Contract):
     def test_unreachable_source_keeps_documented_legacy_code_2(self):
         rc, out, err = self.cli("nowhere.test")  # the fixture answers 502 for unknown domains
         self.assertEqual((rc, out), (2, ""))
-        self.assertIn("ERROR", err)
+        self.assertIn("cert-transparency-watcher: error: could not reach crt.sh", err)
 
     def test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1(self):
         buf = io.StringIO()
         with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")), redirect_stderr(buf):
             self.assertEqual(tool.main([DOMAIN]), 3)
-        self.assertIn("RuntimeError: boom", buf.getvalue())
+        self.assertIn("error: unexpected RuntimeError: boom (this is a bug in cert-transparency-watcher", buf.getvalue())
 
 
 class TestJson(Contract):

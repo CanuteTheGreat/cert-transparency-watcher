@@ -26,7 +26,8 @@
           "issuer_flagged": {"type": "boolean"},
           "unexpected_subdomains": {"type": "array", "items": {"type": "string"}},
           "new": {"type": "boolean"},
-          "flagged": {"type": "boolean"}
+          "flagged": {"type": "boolean"},
+          "severity": {"enum": ["high", "medium", "low", null]}
         }
       }
     }

@@ -247,7 +247,7 @@ class TestStateFile(Base):
         CRTSH["one.test"] = []
         p = run("one.test", "--state", state)
         self.assertEqual(p.returncode, 2)
-        self.assertRegex(p.stderr, r"^ERROR: can't read --state %s: \S" % re.escape(state))
+        self.assertRegex(p.stderr, r"^cert-transparency-watcher: error: can't read --state %s: \S" % re.escape(state))
         with open(state) as f:
             self.assertEqual(f.read(), "{not json")
 
@@ -256,7 +256,7 @@ class TestStateFile(Base):
         CRTSH["one.test"] = []
         p = run("one.test", "--state", missing_dir)
         self.assertEqual(p.returncode, 2)
-        self.assertIn("ERROR: can't write --state " + missing_dir, p.stderr)
+        self.assertIn("cert-transparency-watcher: error: can't write --state " + missing_dir, p.stderr)
 
 
 class TestHooks(Base):
@@ -278,29 +278,33 @@ class TestHooks(Base):
     def test_failed_exec_reports_status_and_stderr_tail(self):
         p = run("hook.test", "--allow-issuer", "Let's Encrypt", "--exec", "echo boom >&2; exit 3")
         self.assertEqual(p.returncode, 2)
-        self.assertIn("ERROR: --exec command exited 3: boom (state not updated", p.stderr)
+        self.assertIn("cert-transparency-watcher: error: --exec command exited 3: boom (fix the hook; the state was not updated", p.stderr)
         long_err = "python3 -c \"import sys; sys.stderr.write('A' * 400 + 'END')\"; exit 4"
         p = run("hook.test", "--allow-issuer", "Let's Encrypt", "--exec", long_err)
         line = [l for l in p.stderr.splitlines() if "--exec command exited 4" in l][0]
-        tail = line.split("exited 4: ", 1)[1].split(" (state not updated")[0]
+        tail = line.split("exited 4: ", 1)[1].split(" (fix the hook")[0]
         self.assertEqual(tail, "A" * 297 + "END")  # last 300 characters
 
     def test_failed_webhook_reports_the_http_error(self):
         HOOK_STATUS[0] = 500
         p = run("hook.test", "--allow-issuer", "Let's Encrypt", "--webhook", BASE + "/hook")
         self.assertEqual(p.returncode, 2)
-        self.assertIn("ERROR: --webhook POST failed: HTTP Error 500", p.stderr)
+        self.assertIn("cert-transparency-watcher: error: --webhook POST failed: HTTP Error 500", p.stderr)
 
 
 class TestErrors(Base):
     def test_all_sources_down_names_each_failure(self):
         p = run("down.test")
         self.assertEqual(p.returncode, 2)
-        self.assertEqual(p.stderr.strip(), "ERROR: could not reach crt.sh after 4 attempts: HTTP Error 502: "
-                                           "Bad Gateway; Cert Spotter: HTTP Error 503: Service Unavailable")
+        self.assertEqual(p.stderr.strip().splitlines(), [
+            "cert-transparency-watcher: error: could not reach crt.sh after 4 attempts: HTTP Error 502: "
+            "Bad Gateway; Cert Spotter: HTTP Error 503: Service Unavailable "
+            "(check the network, or try --source certspotter or --crtsh-url)",
+            "exit 2 (legacy: unreachable target)"])
         self.assertEqual(len(REQUESTS), 5)
         p = run("down.test", "--source", "certspotter")
-        self.assertEqual(p.stderr.strip(), "ERROR: Cert Spotter: HTTP Error 503: Service Unavailable")
+        self.assertEqual(p.stderr.strip().splitlines()[0], "cert-transparency-watcher: error: Cert Spotter: HTTP Error 503: "
+                         "Service Unavailable (check the network, or try --source certspotter or --crtsh-url)")
 
     def test_source_choices(self):
         CRTSH["src.test"] = []
@@ -309,7 +313,7 @@ class TestErrors(Base):
             self.assertEqual((p.returncode, out["source"]), (0, "crt.sh"))
         p = run("src.test", "--source", "crt.sh")
         self.assertEqual(p.returncode, 2)
-        self.assertIn("invalid choice", p.stderr)
+        self.assertIn("invalid value 'crt.sh' for --source (did you mean 'crtsh'?", p.stderr)
 
     def test_fail_on_new_without_state(self):
         p = run("src.test", "--fail-on-new")
@@ -483,40 +487,8 @@ class TestCloudflarePreset(Base):
     def test_unknown_preset_is_bad_usage(self):
         p = run("cf.test", "--allow-issuer-preset", "aws")
         self.assertEqual(p.returncode, 2)
-        self.assertIn("argument --allow-issuer-preset: invalid choice: 'aws' (choose from", p.stderr)
+        self.assertIn("invalid value 'aws' for --allow-issuer-preset (choose from cloudflare)", p.stderr)
         self.assertIn("cloudflare", p.stderr)
-
-
-HELP = [  # what `--help` tells a user, option by option (argparse wraps lines; compared without whitespace)
-    "Monitor Certificate Transparency logs for a domain",
-    "domain Domain to watch, e.g. example.com (every name under it is included)",
-    "--allow-issuer ALLOW_ISSUER Substring of an issuer CA name considered expected (repeatable), matched "
-    "case-insensitively against the whole issuer, e.g. 'C=US, O=Google Trust Services, CN=WE1'. "
-    "If omitted (and no --allow-issuer-preset), all issuers are reported without flagging. "
-    "A Cloudflare-proxied domain gets certificates from several CAs, so 'Cloudflare' alone flags its Google Trust "
-    "Services and Let's Encrypt ones: use --allow-issuer-preset cloudflare.",
-    "--allow-issuer-preset NAME Allow every CA a provider issues your certificates from (repeatable). "
-    "cloudflare: Cloudflare, Google Trust Services, Let's Encrypt, SSL Corporation, SSL.com (Cloudflare's Universal, "
-    "Advanced and Total TLS certificates come from Let's Encrypt, Google Trust Services or SSL.com, and Cloudflare "
-    "switches between them).",
-    "--allow-subdomain ALLOW_SUBDOMAIN Subdomain label considered expected, e.g. 'www' or 'mail' (repeatable). "
-    "'@' means the bare domain, '*' a wildcard certificate for every subdomain ('*.dev' for *.dev.<domain>). "
-    "If omitted, all subdomains are reported without flagging.",
-    "--days DAYS Only show certs issued in the last N days (default 30)",
-    "--json Emit machine-readable JSON instead of text",
-    "--source {auto,crtsh,certspotter} CT data source (default: crt.sh, falling back to Cert Spotter)",
-    "--state FILE remember seen certificates here; only certificates new since the last run are flagged",
-    "--fail-on-new with --state: treat every new certificate as flagged, even without allow lists",
-    "--exec CMD run CMD (shell) when something is flagged; the alert JSON is on stdin, "
-    "CTW_DOMAIN/CTW_ALERTS in the environment",
-    "--webhook URL POST the alert JSON to URL when something is flagged",
-    "--crtsh-url TEMPLATE crt.sh-compatible JSON endpoint, '{}' is replaced by the query "
-    "(default: https://crt.sh/?q={}&output=json) -- for a mirror or a local test server",
-    "--certspotter-url URL Cert Spotter issuances endpoint (default: https://api.certspotter.com/v1/issuances; "
-    "CERTSPOTTER_API_TOKEN is sent if set)",
-    "-q, --quiet print nothing on stdout; the exit code (and errors on stderr) are the result",
-    "Exit codes: 0 nothing flagged, 1 flagged certificates, 2 CT/hook failure or bad usage, 3 unexpected error.",
-]
 
 
 class TestHelp(unittest.TestCase):
@@ -525,18 +497,25 @@ class TestHelp(unittest.TestCase):
                            env=dict(os.environ, COLUMNS="200"))
         self.assertEqual(p.returncode, 0)
         self.assertTrue(p.stdout.startswith("usage: cert-transparency-watcher "))
-        lines = p.stdout.splitlines()
-        self.assertIn(HELP[0], lines)   # description and epilog are whole lines
-        self.assertIn(HELP[-1], lines)
-        # everything from the positional arguments on, compared without whitespace (argparse wraps and
-        # titles the options section differently across Python versions)
-        body = p.stdout[p.stdout.index("positional arguments:"):]
-        for title in ("positional arguments:", "optional arguments:", "options:"):
-            body = body.replace(title, "", 1)
-        squash = lambda s: re.sub(r"\s+", "", s)
-        want = HELP[1:2] + ["-h, --help show this help message and exit",
-                            "--version show program's version number and exit"] + HELP[2:]
-        self.assertEqual(squash(body), squash(" ".join(want)))
+        self.assertIn("\nMonitor Certificate Transparency logs for unexpected certificates.\n", p.stdout)
+        self.assertLessEqual(max(len(l) for l in p.stdout.splitlines()), 80)
+        text = " ".join(p.stdout.split())
+        for needle in ("domain to watch, e.g. example.com (every name under it is included)",
+                       "--days N only show certs issued in the last N days (default 30)",
+                       "--source {auto,crtsh,certspotter} CT data source (default: crt.sh, falling back to Cert Spotter)",
+                       "--state FILE remember seen certificates here; only certificates new since the last run are flagged",
+                       "--fail-on-new with --state: treat every new certificate as flagged (severity low), even without allow lists",
+                       "--exec CMD run CMD (shell) when something is flagged; the alert JSON is on stdin, "
+                       "CTW_DOMAIN/CTW_ALERTS in the environment",
+                       "--webhook URL POST the alert JSON to URL when something is flagged",
+                       "--crtsh-url TEMPLATE crt.sh-compatible JSON endpoint, '{}' is replaced by the query "
+                       "(default: https://crt.sh/?q={}&output=json); for a mirror or a local test server",
+                       "--certspotter-url URL Cert Spotter issuances endpoint (default: https://api.certspotter.com/v1/issuances; "
+                       "CERTSPOTTER_API_TOKEN is sent if set)",
+                       "-q, --quiet print nothing on stdout; the exit code (and errors on stderr) are the result",
+                       "--allow-issuer-preset NAME allow every CA a provider issues your certificates from (repeatable). "
+                       "cloudflare: Cloudflare, Google Trust Services, Let's Encrypt, SSL Corporation, SSL.com"):
+            self.assertIn(needle, text)
 
     def test_defaults_are_the_public_services(self):
         """Without --crtsh-url / --certspotter-url the tool asks crt.sh and Cert Spotter themselves."""

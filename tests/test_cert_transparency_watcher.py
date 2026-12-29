@@ -299,7 +299,7 @@ class TestFallbackStateAndHooks(unittest.TestCase):
                 "--state", self.state, "--webhook", HOOK_URL)
         p = run(*args)
         self.assertEqual(p.returncode, 2)
-        self.assertIn("state not updated", p.stderr)
+        self.assertIn("the state was not updated", p.stderr)
         self.assertFalse(os.path.exists(self.state))
         STATE["hook_status"] = 200
         self.assertEqual(run(*args).returncode, 1)  # the alert wasn't lost

@@ -34,13 +34,13 @@ publicly, for free — but almost nobody looks at it until after an incident.
 
 ```sh
 pipx install git+https://git.canutethegreat.com/CanuteTheGreat/cert-transparency-watcher.git        # latest release branch; puts `cert-transparency-watcher` on PATH
-pipx install git+https://git.canutethegreat.com/CanuteTheGreat/cert-transparency-watcher.git@v1.4.0  # a pinned release
+pipx install git+https://git.canutethegreat.com/CanuteTheGreat/cert-transparency-watcher.git@v1.5.0  # a pinned release
 brew install canutethegreat/errant-tools/cert-transparency-watcher   # after: brew tap canutethegreat/errant-tools https://git.canutethegreat.com/CanuteTheGreat/homebrew-errant-tools
 scoop install errant-tools/cert-transparency-watcher                 # after: scoop bucket add errant-tools https://git.canutethegreat.com/CanuteTheGreat/scoop-errant-tools
 ```
 
 Or download the single file (stdlib-only Python 3.6+) and run it directly:
-`curl -fsSLO https://errant.solutions/downloads/cert_transparency_watcher.py && python3 cert_transparency_watcher.py --help`.
+`curl -fsSLO https://errant.solutions/downloads/cert-transparency-watcher.py && python3 cert-transparency-watcher.py --help`.
 Every [release](https://git.canutethegreat.com/CanuteTheGreat/cert-transparency-watcher/releases) has a changelog, the wheel, the sdist and a `SHA256SUMS` file.
 The checksums are signed (`SHA256SUMS.asc`). Verify: `gpg --verify SHA256SUMS.asc SHA256SUMS` (key: https://errant.solutions/signing-key.asc, fingerprint `5439 3549 39B9 C055 2A68  E9BB E323 A6A3 AC0A 6506`, also in `keys/release-signing.asc`).
 Not on PyPI yet, so plain `pipx install cert-transparency-watcher` doesn't work until it's published there.
@@ -52,6 +52,7 @@ cert-transparency-watcher example.com
 cert-transparency-watcher example.com --allow-issuer "Let's Encrypt" --allow-issuer "Google Trust"
 cert-transparency-watcher example.com --allow-subdomain www --allow-subdomain mail --allow-subdomain "@"
 cert-transparency-watcher example.com --days 90 --json
+cert-transparency-watcher example.com --allow-issuer "Let's Encrypt" --fail-on high   # fail on a wrong issuer only
 # daily cron: only certificates new since yesterday, and tell me
 cert-transparency-watcher example.com --state ~/.ct-state.json --fail-on-new \
     --webhook https://hooks.example/ct --exec 'mail -s "new cert" me@example.com'
@@ -85,6 +86,10 @@ cert-transparency-watcher example.com --state ~/.ct-state.json --fail-on-new \
 - `--json` — machine-readable output (same exit codes as the text report): one object with `schema_version` (currently 1), `tool`, `version`, `exit_code`, `domain`, `source`, `days`, `flagged`, `new` and `certs`; the JSON Schema is [schema/cert-transparency-watcher.schema.json](schema/cert-transparency-watcher.schema.json).
 - `--quiet` (`-q`) — print nothing on stdout, so the exit code is the whole answer (hooks and `--state` still run; errors always go to stderr).
 - `--crtsh-url TEMPLATE` / `--certspotter-url URL` — mirrors or local test servers.
+- `--fail-on {high,medium,low,never}` (default `low`) — the severity at which the exit code is 1, see
+  [Exit codes and --fail-on](#exit-codes-and---fail-on).
+- `--timeout SECONDS` (default 20) — the time one crt.sh request may take (it was fixed at 20 seconds). When you
+  give it, it also limits each Cert Spotter request and the webhook POST, which keep 30 seconds otherwise.
 
 A precertificate and its final certificate (two crt.sh rows, same serial)
 are counted once.
@@ -109,8 +114,28 @@ It allows issuers containing `Cloudflare`, `Google Trust Services`, `Let's Encry
 else got from Let's Encrypt for your domain passes the issuer check: pair the preset
 with `--allow-subdomain` and/or `--state --fail-on-new` to still see every new certificate.
 
-Exit codes (the shared Errant Solutions CLI contract, see [docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)): `1` if anything was flagged, `0` otherwise, `2` if usage was wrong or, legacy and kept so existing scripts keep working, no CT source could be
-queried or parsed, an alert hook failed or the `--state` file can't be read or written, `3` for an unexpected runtime error. Python 3.6+.
+## Exit codes and --fail-on
+
+The shared Errant Solutions CLI contract, see [docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md):
+
+| Code | Meaning |
+|------|---------|
+| 0 | Nothing flagged at or above `--fail-on` (default: nothing flagged). |
+| 1 | A certificate is flagged at or above `--fail-on` (default: anything flagged). |
+| 2 | Usage or input error (no arguments prints the help and exits 2). Also, legacy and kept so existing scripts keep working: no CT source could be queried or parsed, an alert hook failed, or the `--state` file can't be written. Each prints one stderr line, `exit 2 (legacy: unreachable target)`, `exit 2 (legacy: alert hook failed)` or `exit 2 (legacy: state file not writable)`. An unreadable `--state` file is an input error, with no legacy line. |
+| 3 | Unexpected runtime error (one `cert-transparency-watcher: error: ...` line on stderr, never a traceback). |
+
+`--fail-on {high,medium,low,never}` (default `low`) sets the lowest severity that exits 1. A certificate is flagged for
+an unexpected issuer (**high**), an unexpected subdomain (**medium**) or, with `--state --fail-on-new`, for being new
+(**low**); a certificate with several reasons counts as the highest. The default `low` is exactly the behaviour before 1.5.0:
+exit 1 when anything is flagged. `--fail-on high` ignores unexpected subdomains and new certificates in the exit code,
+`--fail-on never` always exits 0 for findings. `--fail-on` only sets the exit code: the report, the hooks (`--exec`,
+`--webhook`) and the `--state` file still use every flagged certificate, and `--json` has the severity of each
+certificate in `severity` (`null` when it isn't flagged). `--fail-on-new` is unchanged: it flags every new
+certificate (low). There are no older `--fail-on` values to map: the option is new.
+
+Legacy codes are removed in the next major version, not before 2027-07-01. The standard code for "no CT source
+reachable" is 3. Python 3.6+.
 
 ## Real example (found while building this)
 

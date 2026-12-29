@@ -339,7 +339,8 @@ class MainTests(unittest.TestCase):
         err = io.StringIO()
         with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")), contextlib.redirect_stderr(err):
             self.assertEqual(tool.main([]), 3)
-        self.assertEqual(err.getvalue(), "cert-transparency-watcher: error: RuntimeError: boom\n")
+        self.assertEqual(err.getvalue(), "cert-transparency-watcher: error: unexpected RuntimeError: boom (this is a bug in "
+                         "cert-transparency-watcher, please report it at https://errant.solutions/contact.html)\n")
 
     def test_state_records_first_seen_in_utc_not_local_time(self):
         code, _, _ = run_main(["example.com", "--state", self.state], [row(1)], datetime=FakeDateTime)
@@ -377,21 +378,23 @@ class MainTests(unittest.TestCase):
                     "new": None,
                     "certs": [{"id": 1, "issued": "2026-03-09T00:00:00", "issuer": LE, "names": ["www.example.com"],
                                "subdomains": ["www"], "issuer_flagged": False, "unexpected_subdomains": [],
-                               "new": True, "flagged": False}]}
+                               "new": True, "flagged": False, "severity": None}]}
         self.assertEqual(out, json.dumps(expected, indent=2) + "\n")
 
     def test_failed_hook_is_exit_2_and_says_state_was_not_updated(self):
         code, _, err = run_main(["example.com", "--allow-issuer", "Nobody", "--exec", "echo bad >&2; exit 5",
                                  "--state", self.state], [row(1)], datetime=FakeDateTime)
         self.assertEqual(code, 2)
-        self.assertEqual(err, "ERROR: --exec command exited 5: bad (state not updated, so the next run alerts again)\n")
+        self.assertEqual(err, "cert-transparency-watcher: error: --exec command exited 5: bad (fix the hook; the state was not updated, "
+                               "so the next run alerts again)\nexit 2 (legacy: alert hook failed)\n")
         self.assertFalse(os.path.exists(self.state))
 
     def test_unwritable_state_is_exit_2_with_the_cause(self):
         code, _, err = run_main(["example.com", "--state", self.state], [row(1)], datetime=FakeDateTime,
                                 save_state=mock.Mock(side_effect=OSError("disk full")))
         self.assertEqual(code, 2)
-        self.assertEqual(err, "ERROR: can't write --state %s: disk full\n" % self.state)
+        self.assertEqual(err, "cert-transparency-watcher: error: can't write --state %s: disk full (check that the directory "
+                               "exists and is writable)\nexit 2 (legacy: state file not writable)\n" % self.state)
 
 
 if __name__ == "__main__":

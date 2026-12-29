@@ -167,6 +167,38 @@
    ]
   },
   {
+   "id": "fail-on",
+   "text": "`--fail-on {high,medium,low,never}` (default `low`) \u2014 the severity at which the exit code is 1",
+   "tests": [
+    "tests/test_cli_standard.py::TestFailOn::test_every_value_on_every_severity",
+    "tests/test_cli_standard.py::TestFailOn::test_default_is_low_which_is_the_old_behaviour",
+    "tests/test_cli_standard.py::TestFailOn::test_severity_in_json",
+    "tests/test_cli_standard.py::TestFailOn::test_new_certificate_is_low",
+    "tests/test_cli_standard.py::TestFailOn::test_fail_on_only_sets_the_exit_code",
+    "tests/test_cli_standard.py::TestFailOn::test_bad_value_is_a_usage_error_with_suggestion"
+   ],
+   "flags": [
+    "--fail-on"
+   ],
+   "also": [
+    "`--fail-on {high,medium,low,never}` (default `low`) sets the lowest severity that exits 1"
+   ]
+  },
+  {
+   "id": "timeout",
+   "text": "`--timeout SECONDS` (default 20) \u2014 the time one crt.sh request may take",
+   "tests": [
+    "tests/test_cli_standard.py::TestTimeout::test_default_and_help",
+    "tests/test_cli_standard.py::TestTimeout::test_bad_values",
+    "tests/test_cli_standard.py::TestTimeout::test_timeout_limits_a_crtsh_request",
+    "tests/test_cli_standard.py::TestTimeout::test_timeout_limits_cert_spotter_when_given",
+    "tests/test_cli_standard.py::TestTimeout::test_timeout_limits_the_webhook_when_given"
+   ],
+   "flags": [
+    "--timeout"
+   ]
+  },
+  {
    "id": "dedupe",
    "text": "A precertificate and its final certificate (two crt.sh rows, same serial)\nare counted once.",
    "tests": [
@@ -177,7 +209,7 @@
   },
   {
    "id": "exit-codes",
-   "text": "`1` if anything was flagged",
+   "text": "Nothing flagged at or above `--fail-on` (default: nothing flagged)",
    "tests": [
     "tests/test_cert_transparency_watcher.py::TestWatcher::test_text_report_and_exit_code",
     "tests/test_cert_transparency_watcher.py::TestWatcher::test_gives_up_with_exit_2",
@@ -189,7 +221,10 @@
     "tests/test_cli_contract.py::TestExitCodes::test_bad_args_is_2_with_message_on_stderr",
     "tests/test_cli_contract.py::TestExitCodes::test_unreadable_state_file_is_2",
     "tests/test_cli_contract.py::TestExitCodes::test_unreachable_source_keeps_documented_legacy_code_2",
-    "tests/test_cli_contract.py::TestExitCodes::test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1"
+    "tests/test_cli_contract.py::TestExitCodes::test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1",
+    "tests/test_cli_standard.py::TestErrorsAndHelp::test_no_arguments_prints_help_on_stderr_and_exits_2",
+    "tests/test_cli_standard.py::TestErrorsAndHelp::test_legacy_exit_lines",
+    "tests/test_cli_standard.py::TestErrorsAndHelp::test_unexpected_error_is_one_line_and_exit_3"
    ]
   },
   {
@@ -255,7 +290,7 @@
   },
   {
    "id": "install-download",
-   "text": "https://errant.solutions/downloads/cert_transparency_watcher.py",
+   "text": "https://errant.solutions/downloads/cert-transparency-watcher.py",
    "tests": [
     "ci/install-channels.sh#https://errant.solutions/downloads/$FILE"
    ]
