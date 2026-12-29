@@ -7,7 +7,12 @@ import json
 import socket
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import socketserver
+
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):  # http.server.ThreadingHTTPServer is 3.7+; this tool runs on 3.6
+    daemon_threads = True
 
 ODD = "C=XX, O=Unexpected CA Ltd, CN=Odd Issuing CA"
 NOW = (datetime.datetime.utcnow() - datetime.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S")

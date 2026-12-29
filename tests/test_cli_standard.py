@@ -14,7 +14,12 @@ import tempfile
 import threading
 import time
 import unittest
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import socketserver
+
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, HTTPServer):  # http.server.ThreadingHTTPServer is 3.7+; this tool runs on 3.6
+    daemon_threads = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
