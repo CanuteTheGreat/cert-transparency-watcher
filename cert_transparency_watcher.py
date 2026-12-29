@@ -281,7 +281,7 @@ def build_parser():
 
 
 # BEGIN errant_cli
-# Shared command-line block of the Errant Solutions free tools (stdlib only, Python 3.8+).
+# Shared command-line block of the Errant Solutions free tools (stdlib only; tested on Python 3.7 to 3.14).
 # Source of truth: errant-solutions-web/ci/errant_cli.py. It is vendored between the BEGIN/END markers
 # into every single-file tool by ci/sync-errant-cli.py: do not edit the copy in a tool, edit the source
 # and run the sync. Standard: errant-solutions-web/docs/CLI-STANDARD.md.
