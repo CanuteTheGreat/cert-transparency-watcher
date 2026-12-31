@@ -1,0 +1,11 @@
+# cert-transparency-watcher: mutants no user can tell from the original (the shared block's are in mutation-equivalent-errant.txt).
+# The incremental mutation gate reads every ci/mutation-equivalent*.txt as known survivors. Format: <mutmut key> # reason
+cert_transparency_watcher.x_build_parser__mutmut_262 # errant_add_fail_on(..., None): `aliases` is `dict(aliases or {})`, and this tool's alias map is {} anyway
+cert_transparency_watcher.x_build_parser__mutmut_267 # errant_add_fail_on without the aliases argument: the same empty alias map (ERRANT_CLI_INFO["fail_on_aliases"] is {})
+cert_transparency_watcher.x__main__mutmut_7 # errant_fail_on(value, None): `(aliases or {}).get(value, value)`, and the tool's alias map is {}
+cert_transparency_watcher.x__main__mutmut_9 # errant_fail_on(value) without the aliases: same as above, the map is empty
+cert_transparency_watcher.x__main__mutmut_50 # rstrip("XX.XX") after .lower(): the text is lower case by then, so the upper-case X is never there and only "." is stripped
+cert_transparency_watcher.x__main__mutmut_123 # `or ""` -> `or "XXXX"` for a missing not_before: strptime fails on both, the entry is skipped the same way
+cert_transparency_watcher.x__main__mutmut_243 # sort key `or ""` -> `or "XXXX"`: an entry without a date was skipped above (strptime), so issued is never empty here
+cert_transparency_watcher.x__main__mutmut_359 # `if args.state` -> `if (args.state) or True`: without --state seen is None so every result is new, the filter keeps all of them
+cert_transparency_watcher.x__main__mutmut_415 # `reasons and flagged` -> `or`: a shown result is new, and flagged then always has a reason (issuer, subdomain or new certificate), so both are true or both false
