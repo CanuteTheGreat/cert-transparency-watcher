@@ -1,14 +1,36 @@
 {
  "id": "cert-transparency-watcher",
  "last_full": "2026-12-25",
- "sha": "4bf1d64c79ab91007725c4e828a28bb3e4fadf67",
+ "sha": "274bd1de75c83663a3e8214a088bc278daa26c60",
  "survivors": [
+  "cert_transparency_watcher.x__main__mutmut_123",
+  "cert_transparency_watcher.x__main__mutmut_243",
   "cert_transparency_watcher.x__main__mutmut_292",
   "cert_transparency_watcher.x__main__mutmut_342",
+  "cert_transparency_watcher.x__main__mutmut_359",
+  "cert_transparency_watcher.x__main__mutmut_415",
   "cert_transparency_watcher.x__main__mutmut_452",
+  "cert_transparency_watcher.x__main__mutmut_50",
   "cert_transparency_watcher.x__main__mutmut_541",
   "cert_transparency_watcher.x__main__mutmut_597",
+  "cert_transparency_watcher.x__main__mutmut_7",
+  "cert_transparency_watcher.x__main__mutmut_9",
+  "cert_transparency_watcher.x_build_parser__mutmut_262",
+  "cert_transparency_watcher.x_build_parser__mutmut_267",
+  "cert_transparency_watcher.x_errant_positive_seconds__mutmut_14",
+  "cert_transparency_watcher.x_errant_severity_reaches__mutmut_14",
   "cert_transparency_watcher.x_extract_subdomain__mutmut_10",
-  "cert_transparency_watcher.x_extract_subdomain__mutmut_5"
+  "cert_transparency_watcher.x_extract_subdomain__mutmut_5",
+  "cert_transparency_watcher.x\u01c1ErrantFormatter\u01c1_fill_text__mutmut_37",
+  "cert_transparency_watcher.x\u01c1ErrantFormatter\u01c1_fill_text__mutmut_38",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_23",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_26",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_48",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_175",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_177",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_189",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_191",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_29",
+  "cert_transparency_watcher.x\u01c1ErrantParser\u01c1error__mutmut_31"
  ]
 }
